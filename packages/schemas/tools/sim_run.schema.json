@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://physpi.dev/schemas/tools/sim_run.schema.json",
+  "title": "sim_run tool I/O",
+  "type": "object",
+  "properties": {
+    "input": {
+      "type": "object",
+      "required": ["code", "duration_s"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string" },
+        "duration_s": { "type": "number", "minimum": 0.5, "maximum": 60 },
+        "seed": { "type": "integer" },
+        "render": {
+          "type": "object",
+          "properties": {
+            "width": { "type": "integer" },
+            "height": { "type": "integer" },
+            "fps": { "type": "integer" },
+            "quality": { "enum": ["draft", "final"] }
+          }
+        },
+        "label": { "type": "string" }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["ok"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "run_id": { "type": "string" },
+        "manifest_path": { "type": "string" },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string" },
+            "wall_time_s": { "type": "number" },
+            "sim_steps": { "type": "integer" },
+            "video_path": { "type": ["string", "null"] },
+            "video_duration_s": { "type": ["number", "null"] },
+            "warnings": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "error": { "$ref": "#/$defs/tool_error" }
+      }
+    }
+  },
+  "$defs": {
+    "tool_error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "hint": { "type": "string" }
+      }
+    }
+  }
+}

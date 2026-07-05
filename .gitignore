@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+
+# Run artifacts (file-is-API: runs/ is data, not code)
+runs/
+
+# vendored host libs (recreated by scripts/setup_host_libs.sh)
+.local-libs/
+
+# RAG index data (M1.6+)
+knowledge/kb/
+
+# Editor/OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# uv.lock is intentionally tracked (Genesis version pin lives there)

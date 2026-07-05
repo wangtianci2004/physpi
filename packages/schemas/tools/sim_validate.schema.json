@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://physpi.dev/schemas/tools/sim_validate.schema.json",
+  "title": "sim_validate tool I/O",
+  "type": "object",
+  "properties": {
+    "input": {
+      "type": "object",
+      "required": ["code"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "description": "full python source of the physpi_sdk script" }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["ok", "stage"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "stage": { "enum": ["static", "dryrun"] },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "line": { "type": ["integer", "null"] },
+              "code": { "type": "string" },
+              "message": { "type": "string" },
+              "hint": { "type": "string" }
+            }
+          }
+        },
+        "scene_summary": {
+          "type": "object",
+          "properties": {
+            "entities": { "type": "array" },
+            "cameras": { "type": "array" },
+            "dt": { "type": "number" },
+            "substeps": { "type": "integer" },
+            "gravity": { "type": "array" }
+          }
+        }
+      }
+    }
+  }
+}

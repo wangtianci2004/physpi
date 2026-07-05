@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://physpi.dev/schemas/trace_query.schema.json",
+  "title": "TraceQuery",
+  "description": "Structured DSL over states/events parquet; shared by the trace_query tool and (later) bench checker primitives (docs/04-interfaces.md §3)",
+  "type": "object",
+  "required": ["kind"],
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "enum": [
+        "final_pose",
+        "pose_at",
+        "min_distance",
+        "max_distance",
+        "contact_events",
+        "aggregate",
+        "displacement",
+        "inside_region_span",
+        "sql"
+      ]
+    },
+    "entity": { "type": "string", "description": "pp.track name; glob allowed (domino_*)" },
+    "entity_b": { "type": "string" },
+    "t": { "type": "number", "description": "pose_at: simulation time (s)" },
+    "metric": { "type": "string", "description": "aggregate: a key from physics_log.json" },
+    "region": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["aabb", "sphere"] },
+        "min": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "max": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "center": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "radius": { "type": "number" }
+      }
+    },
+    "sql": { "type": "string", "description": "kind=sql: read-only DuckDB SELECT over tables `states` and `events`" }
+  }
+}

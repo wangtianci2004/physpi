@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://physpi.dev/schemas/job.schema.json",
+  "title": "Job",
+  "description": "agent -> runtime job ticket (docs/04-interfaces.md §1)",
+  "type": "object",
+  "required": ["schema_version", "job_id", "kind", "duration_s"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "0.1" },
+    "job_id": { "type": "string", "minLength": 8 },
+    "kind": { "enum": ["code", "simspec"] },
+    "code": { "type": "string" },
+    "simspec": { "type": "object" },
+    "duration_s": { "type": "number", "minimum": 0.5, "maximum": 60 },
+    "seed": { "type": "integer", "minimum": 0 },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 64, "maximum": 3840, "default": 1280 },
+        "height": { "type": "integer", "minimum": 64, "maximum": 2160, "default": 720 },
+        "fps": { "type": "integer", "minimum": 5, "maximum": 60, "default": 30 },
+        "quality": { "enum": ["draft", "final"], "default": "final" }
+      }
+    },
+    "sim_overrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dt": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.1 },
+        "substeps": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "gravity": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wall_time_s": { "type": "number", "minimum": 10, "maximum": 3600, "default": 600 },
+        "mem_gb": { "type": "number", "minimum": 1, "maximum": 128, "default": 16 }
+      }
+    },
+    "label": { "type": "string", "maxLength": 120 },
+    "run_id": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "meta": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "code" } } },
+      "then": { "required": ["code"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "simspec" } } },
+      "then": { "required": ["simspec"] }
+    }
+  ]
+}

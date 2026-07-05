@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://physpi.dev/schemas/manifest.schema.json",
+  "title": "RunManifest",
+  "description": "runtime artifact manifest, the single entry point of a run dir (docs/04-interfaces.md §2)",
+  "type": "object",
+  "required": ["schema_version", "run_id", "status", "job", "artifacts"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "0.1" },
+    "run_id": { "type": "string", "pattern": "^[0-9TZ]+-[a-f0-9]{8}$" },
+    "status": { "enum": ["completed", "aborted", "crashed"] },
+    "abort_reason": {
+      "type": ["object", "null"],
+      "properties": {
+        "sentinel": { "type": "string" },
+        "t": { "type": "number" },
+        "entity": { "type": "string" },
+        "detail": { "type": "string" }
+      }
+    },
+    "exit_code": { "type": ["integer", "null"] },
+    "job": { "type": "string" },
+    "code_snapshot": { "type": ["string", "null"] },
+    "code_sha256": { "type": ["string", "null"] },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "video_main": { "type": ["string", "null"] },
+        "videos_extra": { "type": "array", "items": { "type": "string" } },
+        "states": { "type": ["string", "null"] },
+        "events": { "type": ["string", "null"] },
+        "physics_log": { "type": ["string", "null"] },
+        "stdout": { "type": ["string", "null"] },
+        "stderr": { "type": ["string", "null"] }
+      }
+    },
+    "scene": {
+      "type": "object",
+      "properties": {
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "type": { "type": "string" },
+              "solver": { "type": "string" },
+              "tags": { "type": "array", "items": { "type": "string" } },
+              "morph": { "type": "string" },
+              "initial_pos": { "type": "array", "items": { "type": "number" } }
+            }
+          }
+        },
+        "cameras": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "pos": { "type": "array", "items": { "type": "number" } },
+              "lookat": { "type": "array", "items": { "type": "number" } },
+              "fov_deg": { "type": "number" },
+              "auto_framed": { "type": "boolean" }
+            }
+          }
+        },
+        "dt": { "type": "number" },
+        "substeps": { "type": "integer" },
+        "gravity": { "type": "array", "items": { "type": "number" } }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "properties": {
+        "wall_time_s": { "type": "number" },
+        "sim_steps": { "type": "integer" },
+        "render_frames": { "type": "integer" }
+      }
+    },
+    "env": {
+      "type": "object",
+      "properties": {
+        "genesis_version": { "type": ["string", "null"] },
+        "physpi_sdk_version": { "type": ["string", "null"] },
+        "gpu": { "type": ["string", "null"] },
+        "image_digest": { "type": ["string", "null"] },
+        "python": { "type": ["string", "null"] }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "crash_info": {
+      "type": ["object", "null"],
+      "properties": {
+        "exit_code": { "type": ["integer", "null"] },
+        "stderr_tail": { "type": "string" }
+      }
+    }
+  }
+}

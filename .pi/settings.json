@@ -1,0 +1,4 @@
+{
+  "extensions": ["./packages/agent/src/index.ts"],
+  "skills": ["./packages/agent/skills"]
+}

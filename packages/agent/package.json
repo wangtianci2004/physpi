@@ -1,0 +1,13 @@
+{
+  "name": "@physpi/agent",
+  "version": "0.1.0",
+  "description": "PhysPi pi bundle: Genesis simulation tools + skills",
+  "type": "module",
+  "pi": {
+    "extensions": ["./src/index.ts"],
+    "skills": ["./skills"]
+  },
+  "dependencies": {
+    "typebox": "^1.1.38"
+  }
+}
