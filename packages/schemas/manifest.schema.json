@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": { "type": "string", "const": "0.1" },
-    "run_id": { "type": "string", "pattern": "^[0-9TZ]+-[a-f0-9]{8}$" },
+    "run_id": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
     "status": { "enum": ["completed", "aborted", "crashed"] },
     "abort_reason": {
       "type": ["object", "null"],
@@ -20,7 +20,7 @@
       }
     },
     "exit_code": { "type": ["integer", "null"] },
-    "job": { "type": "string" },
+    "job": { "type": "string", "pattern": "^job/job-[0-9]+\\.json$", "description": "run-dir-relative path of this run's job snapshot; snapshots accumulate under job/, one per attempt" },
     "code_snapshot": { "type": ["string", "null"] },
     "code_sha256": { "type": ["string", "null"] },
     "artifacts": {
@@ -87,6 +87,7 @@
         "genesis_version": { "type": ["string", "null"] },
         "physpi_sdk_version": { "type": ["string", "null"] },
         "gpu": { "type": ["string", "null"] },
+        "backend": { "type": ["string", "null"], "description": "gpu | cpu | cpu-fallback (gpu requested but resolved to cpu)" },
         "image_digest": { "type": ["string", "null"] },
         "python": { "type": ["string", "null"] }
       }

@@ -44,5 +44,6 @@ RUN /opt/venv/bin/pip install --no-cache-dir /opt/physpi/packages/runtime
 ENV PATH="/opt/venv/bin:${PATH}" \
     NVIDIA_DRIVER_CAPABILITIES=all
 
-# The sandbox runs: python /work/sim_script.py  with PHYSPI_JOB pointing at
-# the mounted job.json. No ENTRYPOINT on purpose — command comes from executor.
+# The sandbox runs: python /work/sim_script.py  with PHYSPI_JOB pointing at the
+# mounted job snapshot (/work/job/job-<n>.json). No ENTRYPOINT on purpose —
+# command comes from executor.

@@ -1,7 +1,7 @@
 /** trace_query — the agent's ground-truth eye into simulation state. */
 
-import { Type } from "typebox";
 import { runtimeClient } from "../runtimeClient.js";
+import { traceQueryInputSchema } from "../generated/toolSchemas.js";
 
 export const traceQueryTool = {
   name: "trace_query",
@@ -17,10 +17,7 @@ export const traceQueryTool = {
     '{"kind":"inside_region_span","entity":"ball","region":{"type":"sphere","center":[0,0,0.1],"radius":0.2}} | ' +
     '{"kind":"sql","sql":"SELECT ... FROM states"} (read-only DuckDB; tables: states, events). ' +
     "Entity names support globs. Results are capped at 50 rows — refine instead of dumping.",
-  parameters: Type.Object({
-    run_id: Type.String(),
-    query: Type.Any({ description: "TraceQuery JSON object (see tool description for kinds)." }),
-  }),
+  parameters: traceQueryInputSchema,
   async execute(_id: string, params: { run_id: string; query: unknown }) {
     const result = await runtimeClient.invoke(
       ["query", params.run_id, "--query", JSON.stringify(params.query)],

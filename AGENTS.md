@@ -29,16 +29,22 @@ Do this FIRST, before planning or writing code:
    where trial history and error causes go.
 5. **Pass the same `run_id` to every `sim_run`** (with a short
    `label: "attempt-N-<what>"`). The runtime writes that run's artifacts —
-   `job.json`, `manifest.json`, `trace/`, `video/` — straight into
+   `job/job-N.json`, `manifest.json`, `trace/`, `video/` — straight into
    `runs/<run_id>/`, next to your TASK.md and `attempt/` folder. One folder per
    task, never a sibling.
-6. **Re-running overwrites in place**: each `sim_run` with the same `run_id`
-   replaces the previous `manifest.json`/`trace/`/`video/` — only the latest
-   run's artifacts survive, so `trace_query`/`video_probe` always read your
-   most recent run. Your `attempt/` scripts and `log.md` preserve the full
-   history. Reserve the last run for the `final`-quality render.
+6. **Re-running overwrites in place — except `job/`**: each `sim_run` with the
+   same `run_id` replaces the previous `manifest.json`/`trace/`/`video/` —
+   only the latest run's artifacts survive, so `trace_query`/`video_probe`
+   always read your most recent run. Job snapshots are the exception: the
+   runtime appends every execution's input as `job/job-1.json`, `job-2.json`, …
+   (mirroring your `attempt/` convention), so the full input history survives.
+   Your `attempt/` scripts and `log.md` preserve the script-side history.
+   Reserve the last run for the `final`-quality render.
 7. **Engine-owned artifacts are read-only for you**: don't hand-edit
-   `manifest.json`, `trace/`, `video/`, or `job.json` — the runtime owns them.
+   `manifest.json`, `trace/`, `video/`, or `job/` — the runtime owns them.
+   Never write your own files into `job/`; the runtime numbers the snapshots
+   itself and `manifest.json` must point at one of them (schema-enforced:
+   `manifest.job` must match `job/job-<n>.json`).
 8. **On delivery**, finish `TASK.md` with: the run_id, video path
    (`runs/<run_id>/video/main.mp4`), which criteria the trace confirms,
    honest gaps if any.
@@ -50,7 +56,9 @@ runs/<run_id>/
   attempt/
     log.md             every attempt + status + failure reason
     attempt-1.py …     one script per try (history, never overwritten)
-  job.json manifest.json trace/ video/   latest run's artifacts (engine-owned)
+  job/
+    job-1.json …       one input snapshot per execution (engine-owned, never overwritten)
+  manifest.json trace/ video/   latest run's artifacts (engine-owned, overwritten in place)
 ```
 
 ### `attempt/log.md` template (use verbatim)
@@ -139,3 +147,4 @@ Run from repo root, inside WSL:
 - `uv run physpi-runtime validate <script.py>` — static + dryrun check
 - `uv run physpi-runtime query <run_id> --query '<json>'` — trace queries
 - `uv run physpi-runtime runs` — list recent runs
+- `python3 scripts/codegen_schemas.py --check` — verify generated TypeBox/TypedDict types still match `packages/schemas/`

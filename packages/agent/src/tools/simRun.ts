@@ -4,10 +4,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { Type } from "typebox";
-import { StringEnum } from "@earendil-works/pi-ai";
 import { ledger } from "../loop/attemptLedger.js";
 import { runtimeClient } from "../runtimeClient.js";
+import { simRunInputSchema } from "../generated/toolSchemas.js";
 
 export const simRunTool = {
   name: "sim_run",
@@ -18,31 +17,7 @@ export const simRunTool = {
     "(check remaining budget in the result). Use quality='draft' for intermediate " +
     "iterations, 'final' only for the deliverable. After every sim_run you MUST " +
     "inspect: video_probe at least 3 frames AND trace_query key states.",
-  parameters: Type.Object({
-    code: Type.String({ description: "Full python source (same contract as sim_validate)." }),
-    duration_s: Type.Number({ minimum: 0.5, maximum: 60, description: "Simulated seconds." }),
-    seed: Type.Optional(Type.Integer({ minimum: 0 })),
-    render: Type.Optional(
-      Type.Object({
-        width: Type.Optional(Type.Integer({ minimum: 64, maximum: 3840 })),
-        height: Type.Optional(Type.Integer({ minimum: 64, maximum: 2160 })),
-        fps: Type.Optional(Type.Integer({ minimum: 5, maximum: 60 })),
-        quality: Type.Optional(StringEnum(["draft", "final"] as const)),
-      }),
-    ),
-    label: Type.Optional(
-      Type.String({ description: "Short attempt label for the ledger, e.g. 'attempt-2-fix-penetration'." }),
-    ),
-    run_id: Type.Optional(
-      Type.String({
-        description:
-          "The task's workspace/run id (e.g. '20260705T0930Z-domino-chain'). Pass the SAME id on " +
-          "every sim_run for a task: artifacts land in runs/<run_id>/ alongside its TASK.md and " +
-          "attempt scripts, and each run overwrites the previous render/trace in place — one folder " +
-          "per task. Omit only for a throwaway run with an engine-minted id.",
-      }),
-    ),
-  }),
+  parameters: simRunInputSchema,
   async execute(
     _id: string,
     params: {

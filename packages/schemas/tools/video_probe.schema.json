@@ -10,7 +10,7 @@
       "additionalProperties": false,
       "properties": {
         "run_id": { "type": "string" },
-        "at_seconds": { "type": "array", "items": { "type": "number" } },
+        "at_seconds": { "type": "array", "items": { "type": "number" }, "maxItems": 8 },
         "strategy": { "enum": ["uniform", "keyevents"], "default": "uniform" },
         "count": { "type": "integer", "minimum": 1, "maximum": 8, "default": 3 }
       }

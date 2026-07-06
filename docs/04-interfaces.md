@@ -35,7 +35,7 @@
   "status": "completed",              // "completed" | "aborted" | "crashed"
   "abort_reason": null,               // status=aborted 时：{"sentinel":"nan_state","t":2.31,"entity":"ball"}
   "exit_code": 0,
-  "job": "job.json",                  // 以下均为 run 目录内相对路径
+  "job": "job/job-3.json",            // 本次执行的 job 快照；快照按次编号累积在 job/ 下（schema 强制 job/job-<n>.json）。以下均为 run 目录内相对路径
   "code_snapshot": "sim_script.py",
   "code_sha256": "…",
   "artifacts": {

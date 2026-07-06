@@ -112,16 +112,18 @@ def cmd_runs(args) -> int:
             except json.JSONDecodeError:
                 continue
             out.append({"run_id": rid, "status": m.get("status"),
-                        "label": _job_label(os.path.join(root, rid)),
+                        "label": _job_label(os.path.join(root, rid), m.get("job")),
                         "wall_time_s": (m.get("timing") or {}).get("wall_time_s")})
             if len(out) >= args.limit:
                 break
     return _emit({"ok": True, "runs": out})
 
 
-def _job_label(run_dir: str):
+def _job_label(run_dir: str, job_rel: str | None):
+    # manifest.job points at this run's snapshot (job/job-<n>.json); the
+    # "job.json" fallback keeps pre-job/-layout run dirs listable
     try:
-        with open(os.path.join(run_dir, "job.json"), encoding="utf-8") as f:
+        with open(os.path.join(run_dir, job_rel or "job.json"), encoding="utf-8") as f:
             return json.load(f).get("label")
     except OSError:
         return None

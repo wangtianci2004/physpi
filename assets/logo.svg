@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="720" viewBox="0 0 2200 720" role="img" aria-label="PhysPi retro pixel logo">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7ed4ff"/>
+      <stop offset="32%" stop-color="#5aa7f3"/>
+      <stop offset="62%" stop-color="#21cbe2"/>
+      <stop offset="100%" stop-color="#0999d8"/>
+    </linearGradient>
+    <filter id="soft" x="-8%" y="-16%" width="116%" height="132%">
+      <feDropShadow dx="18" dy="18" stdDeviation="0" flood-color="#10225d" flood-opacity="0.95"/>
+      <feDropShadow dx="10" dy="10" stdDeviation="0" flood-color="#0a91d6" flood-opacity="0.85"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#2ed5ff" flood-opacity="0.30"/>
+    </filter>
+    <style>
+      .letter { fill: url(#g); stroke:#214fa5; stroke-width:6; stroke-linejoin:miter; shape-rendering:crispEdges; filter:url(#soft); }
+      .shine { fill:#93ddff; opacity:.45; shape-rendering:crispEdges; }
+      .mid { fill:#45a5ef; opacity:.28; shape-rendering:crispEdges; }
+    </style>
+  </defs>
+
+  <!-- transparent background intentionally omitted -->
+  <g transform="translate(70,130)">
+    <!-- P -->
+    <path class="letter" d="M0 0H260V55H330V165H260V220H80V390H0Z M80 60V160H240V60Z"/>
+    <rect class="shine" x="0" y="0" width="260" height="55"/><rect class="mid" x="0" y="55" width="330" height="110"/>
+    
+    <!-- h -->
+    <g transform="translate(390,0)">
+      <path class="letter" d="M0 0H80V160H260V0H340V390H260V230H80V390H0Z"/>
+      <rect class="shine" x="0" y="0" width="80" height="55"/><rect class="shine" x="260" y="0" width="80" height="55"/><rect class="mid" x="0" y="55" width="340" height="110"/>
+    </g>
+
+    <!-- y -->
+    <g transform="translate(820,0)">
+      <path class="letter" d="M0 0H80V90H145V170H215V90H280V0H360V135H320V215H255V300H210V430H110V300H65V215H0Z"/>
+      <rect class="shine" x="0" y="0" width="80" height="55"/><rect class="shine" x="280" y="0" width="80" height="55"/><rect class="mid" x="65" y="135" width="190" height="85"/>
+    </g>
+
+    <!-- s -->
+    <g transform="translate(1230,0)">
+      <path class="letter" d="M0 0H330V65H80V145H300V220H350V390H20V320H270V235H50V175H0Z"/>
+      <rect class="shine" x="0" y="0" width="330" height="55"/><rect class="mid" x="0" y="65" width="300" height="90"/>
+    </g>
+
+    <!-- P -->
+    <g transform="translate(1630,0)">
+      <path class="letter" d="M0 0H260V55H330V165H260V220H80V390H0Z M80 60V160H240V60Z"/>
+      <rect class="shine" x="0" y="0" width="260" height="55"/><rect class="mid" x="0" y="55" width="330" height="110"/>
+    </g>
+
+    <!-- i -->
+    <g transform="translate(2020,0)">
+      <path class="letter" d="M0 0H95V80H0Z M12 125H83V390H12Z"/>
+      <rect class="shine" x="0" y="0" width="95" height="55"/><rect class="mid" x="12" y="125" width="71" height="95"/>
+    </g>
+  </g>
+</svg>

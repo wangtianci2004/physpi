@@ -10,7 +10,10 @@
       "additionalProperties": false,
       "properties": {
         "run_id": { "type": "string" },
-        "query": { "$ref": "https://physpi.dev/schemas/trace_query.schema.json" }
+        "query": {
+          "$ref": "https://physpi.dev/schemas/trace_query.schema.json",
+          "description": "TraceQuery JSON object (see tool description for kinds)."
+        }
       }
     },
     "output": {

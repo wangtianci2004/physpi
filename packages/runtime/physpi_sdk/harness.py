@@ -5,7 +5,8 @@ the step loop, trace sampling, sentinels, and atomic manifest write.
 Inside build(scene) the script is free to use native Genesis APIs.
 
 Contract with the executor (physpi_runtime):
-  env PHYSPI_JOB      path to job.json (render/seed/duration/sim overrides)
+  env PHYSPI_JOB      path to this run's job snapshot, runs/<run_id>/job/job-<n>.json
+                      (render/seed/duration/sim overrides)
   env PHYSPI_RUN_DIR  run directory to fill (video/, trace/, manifest.json)
   env PHYSPI_DRYRUN   "1" -> 10 steps, 64x64, no video, print scene summary
 The manifest is written atomically last: its existence == artifacts complete.
@@ -92,6 +93,19 @@ def _load_job() -> dict:
         with open(job_path, encoding="utf-8") as f:
             return json.load(f)
     return {}
+
+
+def _job_rel() -> str:
+    """run-dir-relative path of this run's job snapshot, for the manifest.
+
+    The executor always snapshots the job as job/job-<n>.json inside the run
+    dir (executor.next_job_path); manifest.schema.json enforces that shape.
+    Only the basename is trusted here — PHYSPI_JOB may be an absolute host or
+    container path.
+    """
+    job_path = os.environ.get("PHYSPI_JOB", "")
+    base = os.path.basename(job_path)
+    return f"job/{base}" if base else "job/job-1.json"
 
 
 def _atomic_write_json(path: str, obj: dict) -> None:
@@ -248,6 +262,13 @@ def run(build: Callable[[Any], None], duration_s: float = 5.0) -> None:
 
     video_rel: Optional[str] = None
     warnings: list[str] = list(diag.warnings)
+    if backend == "cpu-fallback":
+        warnings.append(
+            "GPU was requested but unavailable — ran on CPU. Common causes: torch CUDA "
+            "build newer than the driver (torch.cuda.is_available() False; check "
+            "`nvidia-smi` against the pinned build in packages/runtime/pyproject.toml), "
+            "or libcuda.so not on the sandbox's LD_LIBRARY_PATH (torch may still report "
+            "CUDA available — see docs/implementation-notes.md 环境坑位 4).")
     video_dir = os.path.join(run_dir, "video")
     os.makedirs(video_dir, exist_ok=True)
     if frames > 0:
@@ -263,7 +284,7 @@ def run(build: Callable[[Any], None], duration_s: float = 5.0) -> None:
 
     trace_dir = os.path.join(run_dir, "trace")
     _recorder.flush(trace_dir)
-    diag.write(trace_dir, abort)
+    diag.write(trace_dir, abort, max_penetration=_recorder.max_penetration())
 
     code_path = os.path.join(run_dir, "sim_script.py")
     manifest = {
@@ -274,7 +295,7 @@ def run(build: Callable[[Any], None], duration_s: float = 5.0) -> None:
             "sentinel": abort.sentinel, "t": round(abort.t, 4),
             "entity": abort.entity, "detail": abort.detail},
         "exit_code": 0,
-        "job": "job.json",
+        "job": _job_rel(),
         "code_snapshot": "sim_script.py" if os.path.isfile(code_path) else None,
         "code_sha256": _sha256_of(code_path),
         "artifacts": {

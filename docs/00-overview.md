@@ -32,7 +32,7 @@
 
 **被否**：单体 Python 项目 + 自写 agent loop（放弃 pi 生态与其上下文工程能力）；agent 内嵌 pyodide/子进程直调（崩溃与依赖耦合）。
 
-### ADR-002 Agent 产出物是"代码"而非"参数"，但必须经由 physpi SDK
+### ADR-002 Agent 产出物是"代码"而非"参数"，但必须经由 PhysPi SDK
 
 **结论**：双轨制。**Track A（主轨，M1 起）**：agent 直接编写 Genesis Python 脚本——但脚本必须使用 `physpi_sdk` 包装库的入口（`physpi_sdk.run(build_fn, config)`），由 SDK 统一负责 init/相机/录制/随机种子/状态记录/产物落盘。**Track B（副轨，M4）**：声明式 SimSpec（JSON）由编译器生成代码，用于基准任务的严格复现与低成本消融。
 
@@ -128,9 +128,9 @@ sequenceDiagram
 所有运行产物落在 `runs/`（可配置根路径）：
 
 ```
-runs/<run_id>/                  # run_id = <utc时间戳>-<8位随机>
+runs/<run_id>/                  # run_id = <utc时间戳>-<8位随机>（引擎自铸）；agent 按 AGENTS.md 可指定 <时间戳>-<slug>
 ├── manifest.json               # 产物清单（Schema 见 04 文档）——唯一入口，其余文件都由它索引
-├── job.json                    # 输入 Job 的原样快照
+├── job/job-<n>.json            # 输入 Job 的原样快照——每次执行追加一个编号文件，不覆盖历史
 ├── sim_script.py               # 实际执行的代码快照
 ├── video/main.mp4              # 主相机视频
 ├── video/frames/               # 按评测需要抽出的关键帧 png

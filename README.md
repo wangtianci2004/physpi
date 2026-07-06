@@ -1,15 +1,27 @@
 # PhysPi
 
-**用一句话生成物理正确的仿真视频** — 基于 [pi](https://github.com/earendil-works/pi) agent 驱动 [Genesis](https://genesis-embodied-ai.github.io) 物理引擎的 AI-Native 仿真智能体与评测基础设施。
+<p align="center">
+  <img src="assets/logo.svg" alt="PhysPi Logo" width="400">
+</p>
 
-```
-你 > 生成一段 5 秒的多米诺骨牌视频
+<h2 align="center">PhysPi —— AI-Native Physics Simulation Agent</h2>
 
-agent > [规划场景] → [编写仿真代码] → [validate] → [仿真+渲染]
-        → [查轨迹真值] → [看抽帧画面] → [自我修正] → 交付 mp4
-```
 
-与文生视频模型不同，仿真智能体拥有仿真世界的**完整真值状态**（每一步每个实体的位姿、速度、接触事件）。PhysPi 的所有产物都是"视频 + 状态轨迹 + 清单"三元组——评测可以程序化、确定性地进行，agent 的自我修正基于数据而非猜测。
+<p align="center">
+  <img alt="Built by" src="https://img.shields.io/badge/built%20by-SCAI%20LAB-black">
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.1.0-brightgreen">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
+  <img alt="Engine" src="https://img.shields.io/badge/engine-Genesis-orange">
+  <img alt="Workflow" src="https://img.shields.io/badge/workflow-Prompt%20to%20Physics%20Video-purple">
+</p>
+
+> 把自然语言变仿真，把仿真变视频，把视频变可验证轨迹。
+>
+> 推荐使用方式：优先运行 `bash scripts/install-physpi.sh` 注册 `physpi` 命令，在终端直接输入 `physpi` 启动。
+
+PhysPi 是一个基于 [pi](https://github.com/earendil-works/pi) agent 驱动 [Genesis](https://genesis-embodied-ai.github.io) 物理引擎的 AI-Native 仿真智能体与评测基础设施。用户只需描述想要的物理场景，agent 会规划场景、编写仿真代码、validate、仿真渲染、读取轨迹真值、抽帧检查并自我修正，最终交付可播放、可验证的 mp4。
+
+与文生视频模型不同，PhysPi 拥有仿真世界的**完整真值状态**（每一步每个实体的位姿、速度、接触事件）。所有产物都是"视频 + 状态轨迹 + 清单"三元组——评测可以程序化、确定性地进行，agent 的自我修正基于数据而非猜测。
 
 ## 特性
 
@@ -64,13 +76,16 @@ npm install -g @earendil-works/pi-coding-agent
 ### 2. 克隆并安装
 
 ```bash
-git clone <your-repo-url> physpi && cd physpi
+git clone https://github.com/SCAILab-USTC/PhysPi && cd PhysPi
 
 # 拉取全部 Python 依赖（含 pinned Genesis 1.2.1 + CUDA torch，首次数 GB、需数分钟）
 uv sync
 
 # 宿主图形库检查（pymeshlab 需要 libOpenGL；有 sudo 走 apt，无 sudo 自动 vendor）
 bash scripts/setup_host_libs.sh
+
+# 注册 physpi 命令（之后输入 physpi 等同于运行本仓库的 ./scripts/pi.sh）
+bash scripts/install-physpi.sh
 ```
 
 ### 3. 自检（可选但推荐）
@@ -80,6 +95,7 @@ uv run physpi-runtime validate examples/rigid_ball_incline.py   # 静态检查+�
 uv run --with pytest pytest packages/runtime/tests/ -q          # 单元测试
 python3 scripts/lint_skills.py                                  # skill 内容 lint
 node scripts/test_extension_load.mjs                            # pi 扩展加载自检
+python3 scripts/codegen_schemas.py --check                      # schema codegen 漂移检查
 ```
 
 ### 4. 配置模型并运行
@@ -88,8 +104,18 @@ node scripts/test_extension_load.mjs                            # pi 扩展加�
 # 任选其一：环境变量，或在 pi 内用 /login 交互登录
 export ANTHROPIC_API_KEY=sk-ant-...
 
-pi   # 在仓库根目录启动（.pi/settings.json 已接好扩展与 skills，首次会询问是否信任项目）
+physpi   # 从任意目录启动本仓库的 pi 环境（首次会询问是否信任项目）
 ```
+
+ `pi` 会按其发现规则额外吸入全局资源（`~/.agents/skills/` 里的个人 skills、逐级父目录的 AGENTS.md——在嵌套 checkout/worktree 里会把父仓库的也带上）。要**只加载本项目**的 AGENTS.md 与 skills，使用 `physpi` 即可：
+
+```bash
+physpi                 # 已注册命令时推荐使用
+./scripts/pi.sh          # [Context] 只有 ./AGENTS.md，[Skills] 只有 ./packages/agent/skills
+./scripts/pi.sh -p "…"   # 其余参数原样透传
+```
+
+skills 走 pi 官方 CLI 开关（`-ns --skill`）；context 由 [scripts/pi-local.mjs](scripts/pi-local.mjs) 在启动前给 pi 的 context loader 打过滤补丁（pi 没有"只要当前目录"的开关，其发现逻辑会一路向上扫到文件系统根）。pi 升级若破坏该补丁，退路是 `pi -nc --append-system-prompt AGENTS.md`（等效但不显示在 [Context] 横幅里）。
 
 对话即用：
 
@@ -111,8 +137,9 @@ runs/<run_id>/
 ├── attempt/
 │   ├── log.md               # 尝试日志：每次 validate/run 一行，含状态与出错原因
 │   └── attempt-1.py …       # 每次尝试的脚本（一次一个文件，不覆盖历史）
+├── job/
+│   └── job-1.json …         # 每次执行的输入作业快照（含 seed，按次编号累积，不覆盖历史）
 ├── manifest.json            # 产物清单（唯一入口，索引其余文件，引擎所有）
-├── job.json                 # 输入作业快照（含 seed，可复现）
 ├── sim_script.py            # 实际执行的代码快照
 ├── video/main.mp4           # 渲染视频（核心产物）
 ├── trace/states.parquet     # 状态轨迹（每采样步 × 每实体一行）
@@ -121,7 +148,7 @@ runs/<run_id>/
 └── logs/{stdout,stderr}.log
 ```
 
-`TASK.md`/`attempt/` 由 agent 按 [AGENTS.md](AGENTS.md) 的工作区协议维护，跨多次尝试累积；`manifest.json` 往下的文件由 runtime 生成，每次 `sim_run` 用同一个 `run_id` 重跑会原地覆盖（只保留最新一次的渲染/轨迹）。
+`TASK.md`/`attempt/` 由 agent 按 [AGENTS.md](AGENTS.md) 的工作区协议维护，跨多次尝试累积；`job/` 由 runtime 维护但同样按次累积（每次执行追加一个编号快照，`manifest.json` 的 `job` 字段指向本次用的那个）；`manifest.json` 往下的文件由 runtime 生成，每次 `sim_run` 用同一个 `run_id` 重跑会原地覆盖（只保留最新一次的渲染/轨迹）。
 
 ### pi 内的特殊命令
 
@@ -160,7 +187,7 @@ Docker 沙箱镜像（正式评测用，日常开发不需要）：
 
 ```bash
 docker build -f docker/runtime.Dockerfile -t physpi-runtime:0.1 .
-PHYSPI_SANDBOX=docker pi
+PHYSPI_SANDBOX=docker physpi
 ```
 
 ## 项目结构
@@ -184,6 +211,7 @@ physpi/
 uv run --with pytest pytest packages/runtime/tests/ -q   # 运行时单测
 python3 scripts/lint_skills.py                           # skill 预算/引用 lint
 node scripts/test_extension_load.mjs                     # 扩展注册自检
+python3 scripts/codegen_schemas.py --check                # schema codegen 漂移检查
 ```
 
 - Genesis 版本 **pin 死**在 `packages/runtime/pyproject.toml`；所有引擎 API 触点集中在 [genesis_compat.py](packages/runtime/physpi_sdk/genesis_compat.py)，升级引擎 = 改这一个文件 + 跑冒烟集

@@ -43,7 +43,7 @@ pp.run(build, duration_s=5.0)   # 其余一切（init/seed/录制/trace/落盘�
 
 ### `pp.run()` 托管职责（harness.py）
 
-1. **确定性初始化**：读环境变量 `PHYSPI_JOB`（job.json 路径）取 seed/渲染参数；以 seed 设定 `gs.init`、numpy、random。
+1. **确定性初始化**：读环境变量 `PHYSPI_JOB`（本次 job 快照 `job/job-<n>.json` 的路径）取 seed/渲染参数；以 seed 设定 `gs.init`、numpy、random。
 2. **场景构建**：创建 `gs.Scene`（合并 job 中的 sim 覆盖项：dt、substeps、重力），调用用户 `build(scene)`。
 3. **相机与录制**：为每个 `pp.camera()` 建 Genesis 相机并 `start_recording`；若用户没定义相机，用 `cameras.auto_frame()` 依据 tracked 实体包围盒自动取景（保底不糊屏）。
 4. **主循环**：按 fps 与 dt 的关系决定渲染步与物理步比率；每个采样步调 `recorder.sample()` 与 `diagnostics.probe()`。
@@ -65,7 +65,8 @@ pp.run(build, duration_s=5.0)   # 其余一切（init/seed/录制/trace/落盘�
 
 ```
 exec(job.json):
-  1. 校验 job против schema；生成 run_id，创建 runs/<run_id>/，快照 job.json 与 code
+  1. 校验 job против schema；生成 run_id，创建 runs/<run_id>/；快照输入：job 追加为
+     job/job-<n>.json（每次执行一个编号文件，不覆盖——与 agent 的 attempt/ 同约定），code 写 sim_script.py
   2. static_check(code)  → 失败即返回，不起沙箱
   3. sandbox.run(image, cmd="python sim_script.py", mounts={run_dir:rw, assets:ro},
                  env={PHYSPI_JOB=...}, limits={wall_time, mem, gpu})

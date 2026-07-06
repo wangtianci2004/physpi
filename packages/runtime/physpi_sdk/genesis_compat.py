@@ -45,7 +45,16 @@ def assert_supported_version() -> None:
 
 
 def init(seed: int, prefer_gpu: bool = True, quiet: bool = True) -> str:
-    """gs.init with pinned-version-safe kwargs. Returns backend name used."""
+    """gs.init with pinned-version-safe kwargs. Returns the backend actually
+    resolved: 'gpu', 'cpu' (not requested), or 'cpu-fallback' (gpu requested
+    but unavailable).
+
+    Genesis does NOT raise when the requested gpu backend is unavailable —
+    it silently substitutes cpu internally and only logs a warning. Trusting
+    the absence of an exception here previously reported 'gpu' even when the
+    run was actually on CPU (found while investigating validate latency);
+    checking the resolved `gs.backend` post-init catches that silently.
+    """
     assert_supported_version()
     if getattr(gs, "_initialized", False):
         return "already-initialized"
@@ -55,19 +64,22 @@ def init(seed: int, prefer_gpu: bool = True, quiet: bool = True) -> str:
         kwargs["seed"] = seed
     if "logging_level" in sig.parameters and quiet:
         kwargs["logging_level"] = "warning"
-    backend = None
     if "backend" in sig.parameters:
-        backend = gs.gpu if prefer_gpu else gs.cpu
-        kwargs["backend"] = backend
+        kwargs["backend"] = gs.gpu if prefer_gpu else gs.cpu
     try:
         gs.init(**kwargs)
-        return "gpu" if prefer_gpu else "cpu"
     except Exception:
         if prefer_gpu and "backend" in sig.parameters:
             kwargs["backend"] = gs.cpu
             gs.init(**kwargs)
             return "cpu-fallback"
         raise
+    # gs.backend is an IntEnum; str() on it returns just the int value under
+    # Python's enum stringification (e.g. "0"), not a name — compare by
+    # identity/equality against gs.cpu, never by string-matching the name.
+    if prefer_gpu and getattr(gs, "backend", None) == gs.cpu:
+        return "cpu-fallback"
+    return "gpu" if prefer_gpu else "cpu"
 
 
 def create_scene(dt: float, substeps: int, gravity: tuple, show_fps: bool = False):
@@ -203,43 +215,46 @@ def get_state(entity) -> dict:
 
 
 def get_contact_pairs(entity) -> list:
-    """Best-effort contact extraction for one rigid entity.
+    """Contact pairs for one rigid entity, from the most recent scene.step().
 
-    Returns a list of dicts {other_link_geom_hint, impulse} — used by the
-    recorder to diff contact_start/contact_end events. Returns [] when the
-    pinned Genesis build does not expose contacts (documented limitation;
-    events.parquet then only carries sentinel/mark events).
+    Verified against pinned Genesis 1.2.1 (S2 spike, docs/m2-build-plan.md
+    §3.2): RigidEntity.get_contacts() reliably returns geom_a/geom_b,
+    force_a/force_b and penetration for every rigid-rigid contact touching
+    this entity. Returns [] for non-rigid entities — SPH/PBD/MPM expose no
+    get_contacts, confirmed empirically — or if the call fails for any
+    reason (defensive: this stays best-effort across future Genesis minors).
     """
     info = _call(entity, ("get_contacts",))
     if info is None:
         return []
     pairs = []
     try:
-        # genesis returns a dict of arrays; geom_a/geom_b or link_a/link_b
-        a = _to_np(info.get("geom_a", info.get("link_a")))
-        b = _to_np(info.get("geom_b", info.get("link_b")))
-        imp = _to_np(info.get("force_a", info.get("impulse")))
+        a = _to_np(info.get("geom_a"))
+        b = _to_np(info.get("geom_b"))
+        force = _to_np(info.get("force_a"))
+        pen = _to_np(info.get("penetration"))
         if a is None or b is None:
             return []
         a = a.reshape(-1)
         b = b.reshape(-1)
         for i in range(len(a)):
-            mag = None
-            if imp is not None:
-                row = np.asarray(imp).reshape(len(a), -1)[i]
-                mag = float(np.linalg.norm(row))
-            pairs.append({"a": int(a[i]), "b": int(b[i]), "impulse": mag})
+            impulse = (float(np.linalg.norm(np.asarray(force).reshape(len(a), -1)[i]))
+                       if force is not None else None)
+            penetration = float(np.asarray(pen).reshape(-1)[i]) if pen is not None else None
+            pairs.append({"a": int(a[i]), "b": int(b[i]), "impulse": impulse, "penetration": penetration})
     except Exception:
         return []
     return pairs
 
 
-def entity_base_link_idx(entity) -> Optional[int]:
-    """Map entity -> its geom/link index range start, for contact attribution."""
-    for attr in ("link_start", "geom_start", "base_link_idx"):
-        v = getattr(entity, attr, None)
-        if isinstance(v, (int, np.integer)):
-            return int(v)
+def entity_geom_range(entity) -> Optional[tuple]:
+    """(geom_start, geom_end) for a rigid entity — used to attribute a contact's
+    geom index back to the tracked entity that owns it. None for entities with
+    no rigid geom range (particle solvers, or attrs missing)."""
+    start = getattr(entity, "geom_start", None)
+    end = getattr(entity, "geom_end", None)
+    if isinstance(start, (int, np.integer)) and isinstance(end, (int, np.integer)):
+        return int(start), int(end)
     return None
 
 

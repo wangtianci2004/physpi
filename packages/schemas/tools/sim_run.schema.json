@@ -9,19 +9,26 @@
       "required": ["code", "duration_s"],
       "additionalProperties": false,
       "properties": {
-        "code": { "type": "string" },
-        "duration_s": { "type": "number", "minimum": 0.5, "maximum": 60 },
-        "seed": { "type": "integer" },
+        "code": { "type": "string", "description": "Full python source (same contract as sim_validate)." },
+        "duration_s": { "type": "number", "minimum": 0.5, "maximum": 60, "description": "Simulated seconds." },
+        "seed": { "type": "integer", "minimum": 0 },
         "render": {
           "type": "object",
           "properties": {
-            "width": { "type": "integer" },
-            "height": { "type": "integer" },
-            "fps": { "type": "integer" },
+            "width": { "type": "integer", "minimum": 64, "maximum": 3840 },
+            "height": { "type": "integer", "minimum": 64, "maximum": 2160 },
+            "fps": { "type": "integer", "minimum": 5, "maximum": 60 },
             "quality": { "enum": ["draft", "final"] }
           }
         },
-        "label": { "type": "string" }
+        "label": {
+          "type": "string",
+          "description": "Short attempt label for the ledger, e.g. 'attempt-2-fix-penetration'."
+        },
+        "run_id": {
+          "type": "string",
+          "description": "The task's workspace/run id (e.g. '20260705T0930Z-domino-chain'). Pass the SAME id on every sim_run for a task: artifacts land in runs/<run_id>/ alongside its TASK.md and attempt scripts, and each run overwrites the previous render/trace in place — one folder per task. Omit only for a throwaway run with an engine-minted id."
+        }
       }
     },
     "output": {

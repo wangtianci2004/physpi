@@ -6,8 +6,10 @@ requires-python = ">=3.10"
 dependencies = [
     # Genesis is pinned (ADR: version pin + compat layer isolates API drift).
     "genesis-world==1.2.1",
-    # genesis-world does not declare torch; pinned major here, CUDA build from pypi
-    "torch>=2.4,<3",
+    # genesis-world does not declare torch; pinned major here, CUDA build below.
+    # >=2.8 because genesis-world 1.2.1 warns "torch<2.8.0 is not supported"
+    # (discovered while fixing the CUDA-build-mismatch below).
+    "torch>=2.8,<3",
     "numpy",
     "pyarrow>=15",
     "duckdb>=1.0",
@@ -19,6 +21,20 @@ dependencies = [
 
 [project.scripts]
 physpi-runtime = "physpi_runtime.cli:main"
+
+[tool.uv.sources]
+# PyPI's default torch build tracks the newest CUDA toolkit (currently cu13.0)
+# and silently falls back to CPU on any host whose driver hasn't caught up —
+# driver/CUDA compat is backward-only. cu126 is the oldest CUDA toolkit that
+# still ships torch>=2.8 wheels (genesis-world 1.2.1's stated minimum), and
+# covers drivers from roughly the last two years while fully supporting
+# current consumer GPU architectures.
+torch = [{ index = "pytorch-cu126" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]

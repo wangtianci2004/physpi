@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import re
 import secrets
 import shutil
 import time
@@ -19,6 +20,7 @@ from typing import Any, Optional
 import jsonschema
 
 from . import paths
+from .generated_types import Job, RunManifest
 from .sandbox import Limits, make_sandbox
 from .static_check import static_check
 
@@ -51,7 +53,8 @@ def new_run_id() -> str:
 
 
 # engine-owned outputs wiped before a re-run into the same folder; TASK.md,
-# attempt-*.py and anything else the agent wrote there are preserved.
+# attempt-*.py, the job/ snapshot history and anything else the agent wrote
+# there are preserved.
 _ENGINE_ARTIFACTS = ("video", "trace", "logs", "manifest.json")
 
 
@@ -66,7 +69,25 @@ def _clear_prior_artifacts(run_dir: str) -> None:
             os.remove(p)
 
 
-def normalize_job(job: dict) -> dict:
+_JOB_SNAPSHOT_RE = re.compile(r"^job-(\d+)\.json$")
+
+
+def next_job_path(run_dir: str) -> str:
+    """Allocate runs/<run_id>/job/job-<n>.json for this execution.
+
+    Hard rule: every executed job is snapshotted under the run dir's job/
+    folder — one numbered file per attempt, never overwritten — mirroring the
+    agent's attempt/ convention so the full input history of a task survives
+    re-runs (the render/trace are overwritten in place, the jobs are not).
+    """
+    job_dir = os.path.join(run_dir, "job")
+    os.makedirs(job_dir, exist_ok=True)
+    taken = [int(m.group(1)) for f in os.listdir(job_dir)
+             if (m := _JOB_SNAPSHOT_RE.match(f))]
+    return os.path.join(job_dir, f"job-{max(taken, default=0) + 1}.json")
+
+
+def normalize_job(job: Job) -> Job:
     job.setdefault("schema_version", "0.1")
     job.setdefault("job_id", str(uuid.uuid4()))
     job.setdefault("kind", "code")
@@ -112,8 +133,10 @@ def exec_job(job: dict, dryrun: bool = False,
         _clear_prior_artifacts(run_dir)
     os.makedirs(os.path.join(run_dir, "logs"), exist_ok=True)
 
-    # snapshot inputs (file-is-API: the run dir alone must reproduce the run)
-    job_path = os.path.join(run_dir, "job.json")
+    # snapshot inputs (file-is-API: the run dir alone must reproduce the run);
+    # jobs accumulate under job/ — one numbered file per attempt
+    job_path = next_job_path(run_dir)
+    job_rel = "job/" + os.path.basename(job_path)  # manifest paths are POSIX-style
     with open(job_path, "w", encoding="utf-8") as f:
         json.dump(job, f, indent=1)
     script_path = os.path.join(run_dir, "sim_script.py")
@@ -149,11 +172,11 @@ def exec_job(job: dict, dryrun: bool = False,
     manifest_path = os.path.join(run_dir, "manifest.json")
     if not os.path.isfile(manifest_path):
         # the script died before the harness could finalize -> fallback manifest
-        manifest = _fallback_manifest(run_id, res.exit_code, res.stderr, res.timed_out)
+        manifest = _fallback_manifest(run_id, res.exit_code, res.stderr, res.timed_out, job_rel)
         with open(manifest_path, "w", encoding="utf-8") as f:
             json.dump(manifest, f, indent=1)
     with open(manifest_path, encoding="utf-8") as f:
-        manifest = json.load(f)
+        manifest: RunManifest = json.load(f)
 
     schema_errors = validate_against_schema(manifest, "manifest.schema.json")
     result = {
@@ -186,14 +209,15 @@ def _tail(text: str, lines: int = 30) -> str:
     return "\n".join(text.strip().splitlines()[-lines:])
 
 
-def _fallback_manifest(run_id: str, exit_code: int, stderr: str, timed_out: bool) -> dict:
+def _fallback_manifest(run_id: str, exit_code: int, stderr: str, timed_out: bool,
+                       job_rel: str) -> RunManifest:
     return {
         "schema_version": "0.1",
         "run_id": run_id,
         "status": "crashed",
         "abort_reason": None,
         "exit_code": exit_code,
-        "job": "job.json",
+        "job": job_rel,
         "code_snapshot": "sim_script.py",
         "code_sha256": None,
         "artifacts": {"video_main": None, "videos_extra": [], "states": None,

@@ -42,6 +42,7 @@ class LocalSandbox:
 
     def run(self, script_path: str, run_dir: str, env: dict, limits: Limits) -> SandboxResult:
         full_env = {**os.environ, **env}
+        ld_paths = []
         # project-vendored host libs (e.g. libOpenGL.so.0 for pymeshlab on
         # systems where we can't apt install) — see .local-libs/
         from . import paths
@@ -50,8 +51,17 @@ class LocalSandbox:
         if root:
             vendored = os.path.join(root, ".local-libs")
             if os.path.isdir(vendored):
-                prev = full_env.get("LD_LIBRARY_PATH", "")
-                full_env["LD_LIBRARY_PATH"] = vendored + (":" + prev if prev else "")
+                ld_paths.append(vendored)
+        # WSL2's libcuda.so lives here but isn't on the default dlopen search
+        # path for unversioned names — without this, Genesis/Quadrants silently
+        # falls back to CPU (`libcuda.so lib not found`) even though torch's
+        # own bundled CUDA libs load fine. No-op on native Linux (dir absent).
+        wsl_cuda_lib = "/usr/lib/wsl/lib"
+        if os.path.isdir(wsl_cuda_lib):
+            ld_paths.append(wsl_cuda_lib)
+        if ld_paths:
+            prev = full_env.get("LD_LIBRARY_PATH", "")
+            full_env["LD_LIBRARY_PATH"] = ":".join(ld_paths + ([prev] if prev else []))
         try:
             proc = subprocess.run(
                 [self.python, script_path],
@@ -94,9 +104,10 @@ class DockerSandbox:
         for host, cont, mode in self.extra_mounts:
             cmd += ["-v", f"{os.path.abspath(host)}:{cont}:{mode}"]
         for k, v in env.items():
-            # job/run paths are container-relative
+            # job/run paths are container-relative; the job snapshot lives at
+            # <run_dir>/job/job-<n>.json on the host -> /work/job/job-<n>.json
             if k == "PHYSPI_JOB":
-                v = "/work/job.json"
+                v = "/work/" + os.path.relpath(v, run_dir).replace(os.sep, "/")
             if k == "PHYSPI_RUN_DIR":
                 v = "/work"
             cmd += ["-e", f"{k}={v}"]

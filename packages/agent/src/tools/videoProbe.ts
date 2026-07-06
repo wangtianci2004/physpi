@@ -1,9 +1,8 @@
 /** video_probe — extract frames so the agent actually LOOKS at its render. */
 
 import { readFileSync } from "node:fs";
-import { Type } from "typebox";
-import { StringEnum } from "@earendil-works/pi-ai";
 import { runtimeClient } from "../runtimeClient.js";
+import { videoProbeInputSchema } from "../generated/toolSchemas.js";
 
 interface FrameRef {
   t: number;
@@ -18,12 +17,7 @@ export const videoProbeTool = {
     "sim_run: probe at least 3 frames — composition/exposure/framing problems are invisible " +
     "in the trace. strategy 'uniform' spreads frames over the video; 'keyevents' samples " +
     "where trace events cluster; or pass explicit at_seconds.",
-  parameters: Type.Object({
-    run_id: Type.String(),
-    at_seconds: Type.Optional(Type.Array(Type.Number(), { maxItems: 8 })),
-    strategy: Type.Optional(StringEnum(["uniform", "keyevents"] as const)),
-    count: Type.Optional(Type.Integer({ minimum: 1, maximum: 8 })),
-  }),
+  parameters: videoProbeInputSchema,
   async execute(
     _id: string,
     params: { run_id: string; at_seconds?: number[]; strategy?: string; count?: number },

@@ -66,7 +66,8 @@ class Diagnostics:
         self._kinetic_proxy.append(ke)
 
     # ------------------------------------------------------------------
-    def summary(self, abort: Optional[SentinelAbort] = None) -> dict:
+    def summary(self, abort: Optional[SentinelAbort] = None,
+                max_penetration: Optional[float] = None) -> dict:
         def downsample(xs: list[float]) -> list[float]:
             if len(xs) <= MAX_LOG_POINTS:
                 return [round(float(x), 6) for x in xs]
@@ -92,9 +93,10 @@ class Diagnostics:
             "max_speed": {k: round(v, 4) for k, v in self._max_speed.items()},
             "max_speed_overall": round(self._max_speed_overall, 4),
             "total_displacement": {k: round(v, 4) for k, v in self._displacement.items()},
-            # penetration metrics need verified contact introspection; explicit null
-            # (not 0) so consumers can distinguish "unknown" from "none".
-            "max_penetration_depth": None,
+            # solver-truth (Recorder.max_penetration, verified S2 spike,
+            # docs/m2-build-plan.md §3.2); null means no rigid-rigid contact
+            # was recorded to measure it from, not "unsupported".
+            "max_penetration_depth": None if max_penetration is None else round(max_penetration, 6),
             "sentinel": None if abort is None else {
                 "sentinel": abort.sentinel, "t": abort.t,
                 "entity": abort.entity, "detail": abort.detail,
@@ -102,9 +104,10 @@ class Diagnostics:
             "warnings": self.warnings,
         }
 
-    def write(self, trace_dir: str, abort: Optional[SentinelAbort] = None) -> str:
+    def write(self, trace_dir: str, abort: Optional[SentinelAbort] = None,
+              max_penetration: Optional[float] = None) -> str:
         os.makedirs(trace_dir, exist_ok=True)
         path = os.path.join(trace_dir, "physics_log.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(self.summary(abort), f, indent=1)
+            json.dump(self.summary(abort, max_penetration), f, indent=1)
         return path

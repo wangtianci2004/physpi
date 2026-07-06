@@ -55,6 +55,7 @@ class Recorder:
         self._rows: dict[str, list] = {name: [] for name in STATES_SCHEMA.names}
         self._events: dict[str, list] = {name: [] for name in EVENTS_SCHEMA.names}
         self._active_contacts: set[tuple[str, str]] = set()
+        self._max_penetration: Optional[float] = None
 
     # -- states ------------------------------------------------------------
     def sample(self, step: int, t: float, tracked: dict[str, Any]) -> dict[str, dict]:
@@ -82,30 +83,67 @@ class Recorder:
 
     # -- events ------------------------------------------------------------
     def sample_contacts(self, t: float, tracked: dict[str, Any]) -> None:
-        """Diff AABB-overlap-based proximity into contact_start/contact_end.
+        """Contact events among tracked entities (docs/04 §events.parquet).
 
-        v0 pragmatism: pinned Genesis contact introspection is not yet
-        verified across solvers, so contact events are derived from tracked
-        entities' AABB overlap (cheap, deterministic, checker-friendly).
-        Revisit in compat layer once bench needs impulse values.
+        Rigid-rigid pairs use solver-truth contacts (Genesis get_contacts,
+        verified S2 spike, docs/m2-build-plan.md §3.2): real impulse
+        (force magnitude) and penetration depth. Any pair touching a
+        non-rigid entity falls back to AABB overlap diff — SPH/PBD/MPM
+        expose no get_contacts, confirmed empirically.
         """
         names = list(tracked.keys())
-        aabbs = {}
+        ranges: dict[str, tuple] = {}
+        aabbs: dict[str, tuple] = {}
         for n in names:
-            st = tracked[n].get("_last_state")
+            rec = tracked[n]
+            rng = compat.entity_geom_range(rec["entity"])
+            if rng is not None:
+                ranges[n] = rng
+            st = rec.get("_last_state")
             if st and st["aabb_min"] is not None and st["aabb_max"] is not None:
                 aabbs[n] = (st["aabb_min"], st["aabb_max"])
+
         current: set[tuple[str, str]] = set()
+        contact_info: dict[tuple[str, str], dict] = {}
+
+        for n in names:
+            if n not in ranges:
+                continue
+            start, end = ranges[n]
+            for c in compat.get_contact_pairs(tracked[n]["entity"]):
+                other_idx = c["b"] if start <= c["a"] < end else c["a"]
+                other_name = _geom_owner(other_idx, ranges, exclude=n)
+                if other_name is None:
+                    continue
+                pair = tuple(sorted((n, other_name)))
+                current.add(pair)
+                contact_info[pair] = {"impulse": c["impulse"], "penetration": c["penetration"]}
+                if c["penetration"] is not None:
+                    self._max_penetration = max(self._max_penetration or 0.0, c["penetration"])
+
         for i in range(len(names)):
             for j in range(i + 1, len(names)):
-                a, b = names[i], names[j]
+                pair = tuple(sorted((names[i], names[j])))
+                a, b = pair
+                if a in ranges and b in ranges:
+                    # both rigid: solver truth above is authoritative for this
+                    # pair, never fall back to AABB even if it found nothing
+                    continue
                 if a in aabbs and b in aabbs and _aabb_overlap(aabbs[a], aabbs[b]):
-                    current.add((a, b))
+                    current.add(pair)
+
         for pair in current - self._active_contacts:
-            self.event(t, "contact_start", pair[0], pair[1])
+            info = contact_info.get(pair)
+            self.event(t, "contact_start", pair[0], pair[1],
+                       value=info["impulse"] if info else None)
         for pair in self._active_contacts - current:
             self.event(t, "contact_end", pair[0], pair[1])
         self._active_contacts = current
+
+    def max_penetration(self) -> Optional[float]:
+        """Max solver-reported penetration depth seen across rigid-rigid
+        contacts this run, or None if no rigid-rigid contact occurred."""
+        return self._max_penetration
 
     def event(self, t: float, kind: str, entity_a: Optional[str] = None,
               entity_b: Optional[str] = None, value: Optional[float] = None,
@@ -140,3 +178,11 @@ def _aabb_overlap(a: tuple, b: tuple, margin: float = 0.005) -> bool:
     amin, amax = np.asarray(a[0]), np.asarray(a[1])
     bmin, bmax = np.asarray(b[0]), np.asarray(b[1])
     return bool(np.all(amin <= bmax + margin) and np.all(bmin <= amax + margin))
+
+
+def _geom_owner(geom_idx: int, ranges: dict[str, tuple], exclude: str) -> Optional[str]:
+    """Which tracked entity (other than `exclude`) owns this geom index."""
+    for name, (start, end) in ranges.items():
+        if name != exclude and start <= geom_idx < end:
+            return name
+    return None
